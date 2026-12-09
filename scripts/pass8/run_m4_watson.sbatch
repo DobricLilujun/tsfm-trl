@@ -47,7 +47,7 @@ if [ "$M4FOUND" -eq 0 ]; then
 fi
 
 echo "=== 3. convert m4 -> arena format ==="
-"$CORE" scripts/pass8/gift_m4_to_arena.py --src "$M4DIR" --out "$ARENA" 2>&1 | tail -8 || {
+"$CORE" scripts/pass8/gift_m4_to_arena.py --src "$M4DIR" --out "$ARENA" --clean 2>&1 | tail -8 || {
   echo "converter exit nonzero; recording"; echo '{"status":"failed","reason":"converter"}' > reports/pass8_m4/status.json; }
 SERIES=$(find "$ARENA" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | wc -l)
 echo "converted series dirs: $SERIES"
