@@ -35,8 +35,8 @@ git lfs pull -I '*m4*' 2>&1 | tail -3
 cd "$REPO"
 
 echo "=== 2. discover m4 data layout ==="
-find "$M4DIR" -iname '*m4*' \( -name '*.parquet' -o -name '*.csv' -o -name '*.json' -o -name '*.arrow' \) 2>/dev/null | head -30
-M4FOUND=$(find "$M4DIR" -iname '*m4*' \( -name '*.parquet' -o -name '*.csv' \) 2>/dev/null | wc -l)
+find "$M4DIR" -path '*m4*' \( -name '*.arrow' -o -name '*.parquet' -o -name '*.csv' -o -name 'state.json' \) 2>/dev/null | head -30
+M4FOUND=$(find "$M4DIR" -path '*m4*' \( -name '*.arrow' -o -name '*.parquet' -o -name '*.csv' \) 2>/dev/null | wc -l)
 echo "m4 data files found: $M4FOUND"
 if [ "$M4FOUND" -eq 0 ]; then
   echo "FATAL: no m4 data files after clone+lfs; layout changed. Reporting tree and exiting."
@@ -54,7 +54,7 @@ echo "converted series dirs: $SERIES"
 
 echo "=== 4. run generic chronos-2 and finance-patched regimepatch on m4 (contamination signal) ==="
 for MK in chronos-2 chronos-2-regimepatch; do
-  TSFM_MODEL_DIR="$HOME/tsfm-trl/models" "$CORE" scripts/sweep_evaluate.py \
+  TSFM_WEIGHTS_ROOT="$HOME/tsfm-trl/models" TSFM_MODEL_DIR="$HOME/tsfm-trl/models" "$CORE" scripts/sweep_evaluate.py \
     --models "$MK" --series "$ARENA" --horizons 21,63 --max-windows 32 --ctx 256 \
     --seed 0 --device cuda --timeout 2400 \
     --out "reports/pass8_m4/${MK}.jsonl" 2>&1 | tail -4

@@ -34,7 +34,11 @@ def main() -> int:
             print(f"skip {freq}: not downloaded")
             continue
         ds = load_from_disk(str(d))
-        rows = (ds["train"] if "train" in ds else list(ds.values())[0]).to_pandas()
+        if hasattr(ds, "keys") and hasattr(ds, "values"):
+            table = ds["train"] if "train" in ds else next(iter(ds.values()))
+        else:
+            table = ds
+        rows = table.to_pandas()
         n = 0
         for i, r in rows.iterrows():
             if n >= a.per_freq:
