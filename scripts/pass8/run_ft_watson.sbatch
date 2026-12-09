@@ -62,8 +62,40 @@ SEED="${SEED:-0}"
 MAX_RUNTIME="${MAX_RUNTIME:-0}"
 ENVS_DIR="${ENVS_DIR:-$REPO/envs}"
 
+# Bootstrap python: system python3 on Slurm nodes often lacks numpy (which
+# tsfm_trl/__init__.py imports eagerly), so pick an available venv python to run
+# tsfm_trl.doctor.env_interpreters and resolve the key's exact family env python.
+BOOT_PY="$(python3 - "$ENVS_DIR" <<'PYEOF'
+import json, os, sys
+from pathlib import Path
+
+envs_dir = Path(sys.argv[1]).expanduser()
+cands = [
+    envs_dir / "core" / "bin" / "python",
+    envs_dir / "core" / ".venv" / "bin" / "python",
+    Path.home() / "envs" / "tsfm-trl" / "core" / "bin" / "python",
+]
+for cfg in (os.environ.get("TSFMTRL_ENVS_JSON"), str(envs_dir / "local.json")):
+    if cfg and Path(cfg).expanduser().exists():
+        try:
+            d = json.loads(Path(cfg).expanduser().read_text())
+            if d.get("core"):
+                cands.insert(0, Path(d["core"]).expanduser())
+            for v in d.values():
+                if v:
+                    cands.append(Path(v).expanduser())
+        except Exception:
+            pass
+for c in cands:
+    if c.exists():
+        print(str(c))
+        raise SystemExit(0)
+print(sys.executable)
+PYEOF
+)"
+
 # Resolve the key's family env python via tsfm_trl.doctor from $REPO
-PY="$(PYTHONPATH="$REPO" python3 - "$KEY" "$ENVS_DIR" <<'PYEOF'
+PY="$(PYTHONPATH="$REPO" "$BOOT_PY" - "$KEY" "$ENVS_DIR" <<'PYEOF'
 import sys
 from pathlib import Path
 from tsfm_trl.doctor import env_interpreters
