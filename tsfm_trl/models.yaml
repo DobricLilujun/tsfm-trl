@@ -64,6 +64,11 @@ models:
      weights: amazon/chronos-2, caps: [forecast, quantiles, covariates, multivariate, finetune],
      loss: vendor, license: apache-2.0, max_context: 2048, max_horizon: 256,
      notes: "vendor Chronos2Pipeline.fit() is the fine-tune path"}
+  chronos-2-regimepatch:
+    {family: chronos2, adapter: chronos:Chronos2, env: core, tier: A,
+     weights: MubitLabs/Mubit-Chronos-2-RegimePatch, caps: [forecast, quantiles, covariates, multivariate, finetune],
+     loss: vendor, license: apache-2.0, max_context: 2048, max_horizon: 256,
+     notes: "Mubit finance-regime domain-patch of Chronos-2 (identical t5/Chronos2Model arch, d_model 768/12L) — the paper's sec6.5 gap: same backbone retrained on finance, scored under the identical arena protocol as generic chronos-2"}
   chronos-bolt-small:
     {family: chronos_bolt, adapter: chronos:ChronosBolt, env: core, tier: A,
      weights: amazon/chronos-bolt-small, caps: [forecast, quantiles, finetune],
