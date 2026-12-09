@@ -31,7 +31,11 @@ _offline = False
 
 
 def weights_root() -> Path:
-    return Path(os.environ.get("TSFM_WEIGHTS_ROOT") or (REPO / "models")).expanduser()
+    return Path(
+        os.environ.get("TSFM_WEIGHTS_ROOT")
+        or os.environ.get("TSFM_MODEL_DIR")
+        or (REPO / "models")
+    ).expanduser()
 
 
 def set_offline(flag: bool = True) -> None:
