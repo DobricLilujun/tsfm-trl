@@ -20,7 +20,7 @@ launch() { # $1=seed $2=logfile
   nohup bash -c "
     set -x
     for KEY in chronos-t5-small chronos-t5-base; do
-      python3 scripts/sweep_evaluate.py \
+      "$HOME/tsfm-trl/envs/core/bin/python" scripts/sweep_evaluate.py \
         --models \"\$KEY\" ${SERIES_ARGS[*]} \
         --horizons 21,63 --max-windows 32 --ctx 256 --seed $1 \
         --device cuda --timeout 2400 \
