@@ -178,17 +178,21 @@ class Chronos2(_ChronosBase):
                       context_length=cfg.ctx, learning_rate=cfg.eff_lr(), num_steps=steps,
                       batch_size=cfg.bs, output_dir=out_dir, min_past=min(cfg.ctx, 32),
                       callbacks=[_Collect()])
-        state = ft.model.state_dict()
+        n_trainable = sum(p.numel() for p in ft.model.parameters() if p.requires_grad) or sum(
+            p.numel() for p in ft.model.parameters()
+        )
+        export_model = ft.model.merge_and_unload() if hasattr(ft.model, "merge_and_unload") else ft.model
+        state = export_model.state_dict()
         torch.save({"model": state,
                     "meta": {"model": self.key, "vendor_fit": True, "steps": steps,
                              "peft": cfg.peft, "budget": cfg.budget, "smoke": cfg.smoke,
-                             "trainable_parameters": sum(p.numel() for p in ft.model.parameters())}},
+                             "trainable_parameters": n_trainable}},
                    cfg.ckpt_path(self.key))
         # their HF Trainer keeps its own log; surface it, or the matrix cell shows a
         # ✅ with no curve and a diverging vendor run would be invisible
         ls = list(losses)
         return {"checkpoint": str(cfg.ckpt_path(self.key)), "steps": steps,
-                "trainable_parameters": sum(p.numel() for p in ft.model.parameters()),
+                "trainable_parameters": n_trainable,
                 "first_loss": ls[0] if ls else float("nan"),
                 "final_loss": ls[-1] if ls else float("nan"),
                 "vendor_train_loss": ls[-1] if ls else float("nan")}
