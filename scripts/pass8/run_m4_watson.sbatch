@@ -52,12 +52,17 @@ echo "=== 3. convert m4 -> arena format ==="
 SERIES=$(find "$ARENA" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | wc -l)
 echo "converted series dirs: $SERIES"
 
-echo "=== 4. run generic chronos-2 and finance-patched regimepatch on m4 (contamination signal) ==="
-for MK in chronos-2 chronos-2-regimepatch; do
+echo "=== 4. run naive, generic chronos-2 and finance-patched regimepatch on m4 (contamination signal) ==="
+SERIES_ARGS=()
+for sd in "$ARENA"/std_fe_*; do
+  [ -d "$sd" ] && SERIES_ARGS+=(--series "$sd")
+done
+echo "passing ${#SERIES_ARGS[@]} args (${SERIES} series)"
+for MK in naive chronos-2 chronos-2-regimepatch; do
   TSFM_WEIGHTS_ROOT="$HOME/tsfm-trl/models" TSFM_MODEL_DIR="$HOME/tsfm-trl/models" "$CORE" scripts/sweep_evaluate.py \
-    --models "$MK" --series "$ARENA" --horizons 21,63 --max-windows 32 --ctx 256 \
-    --seed 0 --device cuda --timeout 2400 \
-    --out "reports/pass8_m4/${MK}.jsonl" 2>&1 | tail -4
+    --models "$MK" "${SERIES_ARGS[@]}" --horizons 21,63 --max-windows 32 --ctx 256 \
+    --seed 0 --device cuda --timeout 2400 --fresh \
+    --out "reports/pass8_m4/${MK}.jsonl" 2>&1 | tail -8
 done
 
 echo "=== 5. commit lane + status ==="
