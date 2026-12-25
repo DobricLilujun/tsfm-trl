@@ -743,6 +743,10 @@ def main() -> int:
     ap.add_argument("--ctx", type=int, default=256)
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--dump-preds", default="",
+                    help="append every scored window's context/truth/forecast to this JSONL "
+                         "file, so decision-layer questions (P&L, turnover, drawdown, VaR) can "
+                         "be asked of the same windows the metrics came from")
     ap.add_argument("--spans", default="all",
                     help="zero-shot rows slide over 'all'; use 'test' when scoring "
                          "adapted checkpoints, or the comparison leaks")

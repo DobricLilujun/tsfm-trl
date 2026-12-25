@@ -33,6 +33,45 @@ def _fit_ctx(model, ctx: int, span_len: int, h: int) -> tuple[int, str]:
     return int(fit), f"clamped from {ctx} to {fit} (span {span_len}, horizon {h})"
 
 
+def _dump_windows(path, model, ds, span, h, ctx, ys, cs, pred, meta) -> None:
+    """One JSONL record per scored window: the exact input/output pair the metric was computed on.
+
+    The row-level metrics stay the unit of the paper's tables. This is the audit trail behind
+    them, and it is written only when asked for: it is large, and a file nobody reads is worse
+    than none because it implies a guarantee nobody checks.
+    """
+    import json as _json
+    import os as _os
+    from pathlib import Path as _P
+
+    y = np.asarray(ys, dtype=float)
+    x = np.asarray(cs, dtype=float)
+    p = np.asarray(pred.point, dtype=float).reshape(len(y), -1)
+    q = np.asarray(getattr(pred, "quantiles", None), dtype=float) \
+        if getattr(pred, "quantiles", None) is not None else None
+    lv = list(getattr(pred, "quantile_levels", None) or [])
+    _os.makedirs(_P(path).parent or _P("."), exist_ok=True)
+    with open(path, "a") as fh:
+        for i in range(len(y)):
+            rec = {"model": getattr(model, "key", "?"),
+                   "adaptation": getattr(model, "adaptation", "zero"),
+                   "series": ds.name, "span": span, "horizon": int(h), "ctx": int(ctx),
+                   "window": i, "data_kind": meta.get("data_kind"),
+                   "data_hash": meta.get("data_hash"),
+                   "context": [None if not np.isfinite(v) else float(v) for v in x[i]],
+                   "y_true": [None if not np.isfinite(v) else float(v) for v in y[i]],
+                   "y_pred": [None if not np.isfinite(v) else float(v) for v in p[i]]}
+            if q is not None:
+                try:
+                    rec["quantiles"] = [[None if not np.isfinite(v) else float(v)
+                                         for v in qq] for qq in np.asarray(q)[i].reshape(len(lv), -1)]
+                    rec["quantile_levels"] = lv
+                except (ValueError, IndexError):
+                    pass        # an adapter whose quantile tensor will not reshape is reported
+                                # by its absence here and by its metric row, not by a crash
+            fh.write(_json.dumps(rec) + "\n")
+
+
 def _finite_or_none(v):
     """Metrics go out as ``None``, never as ``float('nan')``.
 
@@ -50,7 +89,17 @@ def _finite_or_none(v):
 
 def forecast_eval(model, dataset, *, horizons=(21,), spans=("test",), ctx: int | None = None,
                   stride: int | None = None, max_windows: int | None = 64,
-                  batch: int = 16, seed: int = 0, season: int = 1) -> list[dict]:
+                  batch: int = 16, seed: int = 0, season: int = 1,
+                  dump_preds: str | None = None) -> list[dict]:
+    """Score one model over a dataset.
+
+    ``dump_preds`` writes every scored window's context, truth and forecast to a JSONL file.
+    Aggregated metrics answer 'is the error smaller'; they cannot answer the question finance
+    actually asks -- 'what would this have made me earn, and what would it have cost me in
+    turnover and drawdown'. That question needs the forecasts themselves, and re-running a model
+    to get them is a second measurement, not the same one. Dumping here keeps the decision-layer
+    analysis on exactly the windows the arena numbers came from.
+    """
     ds = dataset if isinstance(dataset, SeriesDataset) else SeriesDataset.load(dataset)
     ctx = int(ctx or min(model.max_context, 256))
     # Honour a checkpoint's declared context. TTM r3 (declared 512) fed 256 padded itself
@@ -131,6 +180,9 @@ def forecast_eval(model, dataset, *, horizons=(21,), spans=("test",), ctx: int |
                     if arr is not None:
                         setattr(pred, name, np.asarray(arr, dtype=float)[kept])
                 pred.meta = {**(pred.meta or {}), "windows_dropped_nonfinite": dropped}
+            if dump_preds:
+                _dump_windows(dump_preds, model, ds, span, h, eff_ctx, ys, cs, pred,
+                              (ds.meta or {}))
             rep = forecast_report(ys, pred, train, season=season)
             row = {"model": getattr(model, "key", "?"), "adaptation":
                    getattr(model, "adaptation", "zero"), "series": ds.name, "span": span,
