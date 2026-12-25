@@ -250,7 +250,8 @@ def cmd_evaluate(a):
     hs = tuple(int(x) for x in a.horizons.split(",") if x.strip()) or (a.horizon,)
     out = forecast_eval(model, _series_arg(a), horizons=hs, ctx=a.ctx,
                         spans=tuple(x.strip() for x in a.spans.split(",") if x.strip()),
-                        max_windows=a.max_windows, seed=a.seed)
+                        max_windows=a.max_windows, seed=a.see,
+                        dump_preds=(a.dump_preds or None))
     if getattr(a, "out", ""):
         # the sweep driver collects many models: the child writes a file, and stdout
         # stays a log channel that a stray tqdm line cannot corrupt
@@ -378,6 +379,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--horizons", default="",
                    help="comma list, e.g. 21,63,126 — one evaluation pass per horizon "
                         "(defaults to the single --horizon)")
+    p.add_argument("--dump-preds", default="",
+                       help="append every scored window context, truth and forecast to this JSONL, so decision-layer questions (P&L, turnover, drawdown, VaR) can be asked of the same windows the metrics came from")
     p.set_defaults(fn=cmd_evaluate)
 
     p = sub.add_parser("ckpt", help="list fine-tuned checkpoints with provenance")

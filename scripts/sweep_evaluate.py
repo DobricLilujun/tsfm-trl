@@ -177,6 +177,8 @@ def sweep(args) -> int:
                    "--device", args.device, "--out", str(tmp),
                    "--ctx", str(args.ctx), "--batch", str(args.batch),
                    "--seed", str(args.seed)]
+            if getattr(a, "dump_preds", ""):
+                cmd += ["--dump-preds", a.dump_preds]
             env = dict(os.environ)
             env.setdefault("TSFMTRL_QUIET", "1")
             # the child runs `.../env/bin/python` directly, so the venv's own bin dir is
