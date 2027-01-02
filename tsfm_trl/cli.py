@@ -249,6 +249,7 @@ def cmd_evaluate(a):
         model = load_finetuned(model, a.adaptation)
     hs = tuple(int(x) for x in a.horizons.split(",") if x.strip()) or (a.horizon,)
     out = forecast_eval(model, _series_arg(a), horizons=hs, ctx=a.ctx,
+                        stride=a.stride,
                         spans=tuple(x.strip() for x in a.spans.split(",") if x.strip()),
                         max_windows=a.max_windows, seed=a.seed,
                         dump_preds=(a.dump_preds or None))
@@ -379,6 +380,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--horizons", default="",
                    help="comma list, e.g. 21,63,126 — one evaluation pass per horizon "
                         "(defaults to the single --horizon)")
+    p.add_argument("--stride", type=int, default=None,
+                   help="gap between candidate test windows (defaults to the horizon, which "
+                        "means a longer horizon is also measured on fewer windows; set a fixed "
+                        "stride to vary the horizon while holding window density fixed)")
     p.add_argument("--dump-preds", default="",
                    help="append every scored window context, truth and forecast to this JSONL so "
                         "decision-layer questions about PnL, turnover, drawdown and VaR can be "

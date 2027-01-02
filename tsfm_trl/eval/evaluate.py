@@ -133,12 +133,16 @@ def forecast_eval(model, dataset, *, horizons=(21,), spans=("test",), ctx: int |
                     f"'{ds.name}' has only the target column: score it on a series with "
                     f"OHLCV covariates (this is a dataset-coverage gap, not a model "
                     f"failure)")
-            w = windows(y_span, h, eff_ctx, stride=stride or h, max_windows=max_windows,
-                        seed=seed, with_offsets=want_panel)
+            # Offsets are recorded for every evaluation, not only for panel models. A horizon
+            # control that holds the window density fixed has to show which windows were scored;
+            # asserting that two horizons "would have used the same ones" is not evidence.
+            eff_stride = int(stride or h)
+            w = windows(y_span, h, eff_ctx, stride=eff_stride, max_windows=max_windows,
+                        seed=seed, with_offsets=True)
             if not w:
                 raise DataError(f"{ds.name}/{span}: no evaluation windows "
                                 f"(need >= {eff_ctx + h}, have {len(y_span)})")
-            offs = [x[2] for x in w] if want_panel else None
+            offs = [x[2] for x in w]
             cs = [x[0] for x in w]
             ys = np.stack([x[1] for x in w])
             panels = [ds.panel_window(a + o, a + o + eff_ctx) for o in offs] if want_panel else None
@@ -183,6 +187,11 @@ def forecast_eval(model, dataset, *, horizons=(21,), spans=("test",), ctx: int |
             row = {"model": getattr(model, "key", "?"), "adaptation":
                    getattr(model, "adaptation", "zero"), "series": ds.name, "span": span,
                    "horizon": int(h), "ctx": eff_ctx, "n_windows": len(kept),
+                   # the windows themselves, so a control that varies one axis can show the other
+                   # was held fixed rather than claim it was. ``pred_nan_windows``, when present,
+                   # says which of these were dropped from scoring.
+                   "stride": eff_stride,
+                   "win_start_offsets": [int(o) for o in offs],
                    # which bytes and which split the cell was scored on. MASE is divided by
                    # the naive error of the train split, so a CSV (synthetic 70/15/15) and
                    # the arena directory of the same series give different numbers for the
